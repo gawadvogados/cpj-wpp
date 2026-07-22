@@ -1,0 +1,25 @@
+.btn-cpj-whatsapp {
+
+    margin-left: 8px;
+
+    padding: 3px 8px;
+
+    border: none;
+
+    border-radius: 4px;
+
+    background: #25D366;
+
+    color: white;
+
+    cursor: pointer;
+
+    font-size: 12px;
+
+}
+
+.btn-cpj-whatsapp:hover {
+
+    background: #1EBE5A;
+
+}
