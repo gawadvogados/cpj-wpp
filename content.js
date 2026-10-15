@@ -1,5 +1,11 @@
 console.log("[CPJ WhatsApp] Script executando no frame:", window.location.href);
 
+// Templates (pelo título) que não podem ser usados e não são renderizados na lista
+const TEMPLATES_BLOQUEADOS = [
+  "super_contato_cliente_1790961769",
+  "super_contato_advogados_1790963095"
+];
+
 function obterDocumentoIframeMeio() {
   try {
     // 1. Tenta obter o iframe a partir da janela raiz (window.top)
@@ -40,7 +46,7 @@ function obterDocumentoIframeMeio() {
   return null;
 }
 
-function cadastrarAtendimento() {
+function cadastrarAtendimento(textoMensagem) {
   const docMeio = obterDocumentoIframeMeio();
 
   if (!docMeio) {
@@ -58,16 +64,30 @@ function cadastrarAtendimento() {
     return;
   }
 
-  const texto = "teste";
-
   textarea.focus();
-  textarea.value = texto;
+  textarea.value = String(textoMensagem || "");
 
   // Dispara os eventos para validações internas da página
   textarea.dispatchEvent(new Event("input", { bubbles: true }));
   textarea.dispatchEvent(new Event("change", { bubbles: true }));
 
-  console.log("[CPJ WhatsApp] Texto inserido com sucesso na textarea do iframe meio!");
+  // Clica no botão de submit do atendimento
+  const submitBtn = docMeio.evaluate(
+    "//input[@type = 'submit' and @id= 'submit_atendimento']",
+    docMeio,
+    null,
+    XPathResult.FIRST_ORDERED_NODE_TYPE,
+    null
+  ).singleNodeValue;
+
+  if (!submitBtn) {
+    console.warn("[CPJ WhatsApp] Botão submit_atendimento não encontrado.");
+    alert("Botão de submit do atendimento não encontrado.");
+    return;
+  }
+
+  submitBtn.click();
+  console.log("[CPJ WhatsApp] Atendimento preenchido e submetido!");
 }
 
 function obterTelefones() {
@@ -268,7 +288,9 @@ async function carregarTemplates(lista, status, selecionarTemplate) {
       throw new Error(resposta?.erro || "Falha ao carregar templates");
     }
 
-    const templates = obterListaTemplates(resposta.templates).filter(obterIdTemplate);
+    const templates = obterListaTemplates(resposta.templates)
+      .filter(obterIdTemplate)
+      .filter((template) => !TEMPLATES_BLOQUEADOS.includes(String(obterNomeTemplate(template)).trim()));
 
     if (!templates.length) {
       lista.innerHTML = `<div class="cpj-template-empty">Nenhum template disponivel</div>`;
@@ -541,7 +563,13 @@ function renderizarSelecaoTemplate(modal, contato) {
       (resposta) => {
         if (resposta && resposta.sucesso) {
           alert("Mensagem enviada com sucesso!");
+          const mensagemPreenchida = aplicarVariaveisTemplate(
+            obterMensagemTemplate(templateSelecionado),
+            variaveisTemplate
+          );
+          const mensagemFinal = `Template enviado para ${contato.telefone}\n\n${mensagemPreenchida}`;
           modal.remove();
+          cadastrarAtendimento(mensagemFinal);
         } else {
           alert("Erro ao enviar mensagem: " + (resposta?.erro || "Falha desconhecida"));
           btnEnviar.disabled = false;
@@ -566,7 +594,7 @@ function abrirModalWhatsApp(contato) {
 
 function criarBotao(card) {
   // Se já tiver criado os botões neste card, ignora
-  if (card.querySelector(".btn-cpj-whatsapp") || card.querySelector(".btn-teste")) return;
+  if (card.querySelector(".btn-cpj-whatsapp")) return;
 
   const titulo = card.querySelector(".item-titulo");
   if (!titulo) return;
@@ -594,21 +622,7 @@ function criarBotao(card) {
     abrirModalWhatsApp({ telefone, nome });
   };
 
-  // Botão Teste
-  const botao_teste = document.createElement("button");
-  botao_teste.type = "button";
-  botao_teste.className = "btn-teste";
-  botao_teste.textContent = "Teste";
-  botao_teste.style.marginLeft = "6px";
-
-  botao_teste.onclick = (e) => {
-    e.stopPropagation();
-    cadastrarAtendimento();
-  };
-
-  // Insere ambos no título lado a lado
   titulo.appendChild(botao);
-  titulo.appendChild(botao_teste);
 }
 
 function processarPagina() {
