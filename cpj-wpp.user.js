@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CPJ WhatsApp
 // @namespace    https://github.com/gawadvogados/cpj-wpp
-// @version      1.2.0
+// @version      1.2.2
 // @description  Adiciona integração de WhatsApp (RD Station Conversas / Tallos) e preenchimento automático de templates de acordo no CPJ-Cobrança.
 // @author       GAW Advogados
 // @match        https://app.leviatan.com.br/*
@@ -32,7 +32,6 @@
   const STORAGE_TOKEN_KEY = "rdStationToken";
   const STORAGE_OPERATOR_ID_KEY = "rdStationOperatorId";
   const DEFAULT_CONTACT_INTEGRATION = "integration-1";
-  const DEFAULT_OPERATOR_ID = "6a70fe264d660339c5d1624f";
 
   const WHATSAPP_ICON_DATA_URI =
     "data:image/png;base64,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";
@@ -120,29 +119,6 @@
 
     .cpj-title-row h3 {
       margin: 0;
-    }
-
-    .cpj-title-actions {
-      margin-left: auto;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .cpj-btn-config-link {
-      background: transparent;
-      border: 1px solid #d7dee2;
-      border-radius: 6px;
-      padding: 4px 8px;
-      font-size: 12px;
-      color: #075e54;
-      cursor: pointer;
-      font-weight: bold;
-    }
-
-    .cpj-btn-config-link:hover {
-      border-color: #25d366;
-      background: #f5fff9;
     }
 
     .cpj-name-warning {
@@ -473,14 +449,24 @@
     GM_setValue(STORAGE_TOKEN_KEY, limparTokenInput(token));
   }
 
+  function limparOperatorIdInput(valor) {
+    let limpo = String(valor || "").trim();
+    if (/^(operator_id|operatorid)\s*=/i.test(limpo)) {
+      limpo = limpo.replace(/^(operator_id|operatorid)\s*=\s*/i, "").trim();
+    }
+    return limpo;
+  }
+
   function getStoredOperatorId() {
-    const salvo = String(GM_getValue(STORAGE_OPERATOR_ID_KEY, "") || "").trim();
-    return salvo || DEFAULT_OPERATOR_ID;
+    return limparOperatorIdInput(GM_getValue(STORAGE_OPERATOR_ID_KEY, ""));
   }
 
   function setStoredOperatorId(operatorId) {
-    const limpo = String(operatorId || "").trim();
-    GM_setValue(STORAGE_OPERATOR_ID_KEY, limpo || DEFAULT_OPERATOR_ID);
+    GM_setValue(STORAGE_OPERATOR_ID_KEY, limparOperatorIdInput(operatorId));
+  }
+
+  function configuracaoCompleta() {
+    return Boolean(getStoredToken() && getStoredOperatorId());
   }
 
   function getHeaders() {
@@ -762,7 +748,7 @@
   // MENU TAMPERMONKEY E MODAL DE CONFIGURAÇÃO DO TOKEN
   // ==========================================================================
 
-  function renderizarConfiguracaoToken(modal, contatoParaRetorno = null) {
+  function renderizarConfiguracaoToken(modal) {
     const tokenAtual = getStoredToken();
     const operatorIdAtual = getStoredOperatorId();
 
@@ -770,7 +756,7 @@
       <div class="cpj-modal-container">
         <h3>Configurar CPJ WhatsApp</h3>
         <p style="font-size: 13px; color: #4a555c; margin-top: 0;">
-          Informe o token JWT do RD Station Conversas (Tallos). Ele fica salvo apenas neste navegador.
+          Informe o Token JWT e o ID do Operador do RD Station Conversas (Tallos). Esses dados ficam salvos apenas neste navegador.
         </p>
 
         <label class="cpj-field-label" for="cpj-input-token">Token JWT (RD Station Conversas)</label>
@@ -786,24 +772,25 @@
           Voce pode colar apenas o token ou a linha <code>token=...</code> do arquivo <code>.env</code>.
         </span>
 
-        <label class="cpj-field-label" for="cpj-input-operator">Operator ID</label>
+        <label class="cpj-field-label" for="cpj-input-operator">ID do Operador (operator_id)</label>
         <input
           id="cpj-input-operator"
           class="cpj-input"
           type="text"
-          placeholder="${escaparHtml(DEFAULT_OPERATOR_ID)}"
+          placeholder="Cole aqui o ID do operador (ex.: 6a70fe264d660339c5d1624f)..."
           value="${escaparHtml(operatorIdAtual)}"
           autocomplete="off"
         />
+        <span class="cpj-field-hint">
+          Identificador individual do operador na plataforma RD Station Conversas / Tallos.
+        </span>
 
         <p id="cpj-config-feedback" class="cpj-status" aria-live="polite"></p>
 
         <div class="cpj-modal-actions">
-          <button id="cpj-btn-mostrar-token" type="button" class="cpj-btn cpj-btn-secondary">Mostrar/Ocultar</button>
-          <button id="cpj-btn-fechar-config" type="button" class="cpj-btn cpj-btn-secondary">
-            ${contatoParaRetorno ? "Voltar" : "Cancelar"}
-          </button>
-          <button id="cpj-btn-salvar-config" type="button" class="cpj-btn cpj-btn-primary">Salvar Token</button>
+          <button id="cpj-btn-mostrar-token" type="button" class="cpj-btn cpj-btn-secondary">Mostrar/Ocultar Token</button>
+          <button id="cpj-btn-fechar-config" type="button" class="cpj-btn cpj-btn-secondary">Cancelar</button>
+          <button id="cpj-btn-salvar-config" type="button" class="cpj-btn cpj-btn-primary">Salvar Configurações</button>
         </div>
       </div>
     `;
@@ -817,29 +804,30 @@
     };
 
     modal.querySelector("#cpj-btn-fechar-config").onclick = () => {
-      if (contatoParaRetorno && getStoredToken()) {
-        renderizarPainelContato(modal, contatoParaRetorno);
-      } else {
-        modal.remove();
-      }
+      modal.remove();
     };
 
     modal.querySelector("#cpj-btn-salvar-config").onclick = () => {
       const novoToken = limparTokenInput(inputToken.value);
+      const novoOperatorId = limparOperatorIdInput(inputOperator.value);
+
       if (!novoToken) {
-        feedback.textContent = "Informe um token JWT valido antes de salvar.";
+        feedback.textContent = "Informe um Token JWT valido antes de salvar.";
+        inputToken.focus();
+        return;
+      }
+
+      if (!novoOperatorId) {
+        feedback.textContent = "Informe o ID do Operador antes de salvar.";
+        inputOperator.focus();
         return;
       }
 
       setStoredToken(novoToken);
-      setStoredOperatorId(inputOperator.value);
+      setStoredOperatorId(novoOperatorId);
 
-      if (contatoParaRetorno) {
-        renderizarPainelContato(modal, contatoParaRetorno);
-      } else {
-        alert("Token salvo com sucesso!");
-        modal.remove();
-      }
+      alert("Configurações salvas com sucesso!");
+      modal.remove();
     };
   }
 
@@ -853,12 +841,12 @@
     modal.className = "cpj-modal-overlay";
     docAlvo.body.appendChild(modal);
 
-    renderizarConfiguracaoToken(modal, null);
+    renderizarConfiguracaoToken(modal);
   }
 
   // Registra o comando apenas no frame principal para não duplicar entradas no menu do Tampermonkey
   if (window.self === window.top && typeof GM_registerMenuCommand === "function") {
-    GM_registerMenuCommand("Configurar Token RD Station / Tallos", abrirModalConfiguracao);
+    GM_registerMenuCommand("Configurar Token e ID do Operador (RD / Tallos)", abrirModalConfiguracao);
   }
 
   // ==========================================================================
@@ -1219,8 +1207,9 @@
   }
 
   function renderizarPainelContato(modal, contato) {
-    if (!getStoredToken()) {
-      renderizarConfiguracaoToken(modal, contato);
+    if (!configuracaoCompleta()) {
+      modal.remove();
+      alert("O CPJ WhatsApp ainda não foi configurado neste navegador. Solicite a configuração ao administrador.");
       return;
     }
 
@@ -1229,11 +1218,6 @@
         <div class="cpj-title-row">
           <h3>WhatsApp</h3>
           <span class="cpj-name-warning">&#9888; Verificar grafia do nome antes de enviar!</span>
-          <div class="cpj-title-actions">
-            <button id="cpj-btn-abrir-config" class="cpj-btn-config-link" type="button" title="Configurar Token JWT">
-              &#9881; Token
-            </button>
-          </div>
         </div>
         <div class="cpj-contact-summary">
           ${criarLinhaResumo("Nome", contato.nome)}
@@ -1273,7 +1257,6 @@
     const btnChatContato = modal.querySelector("#cpj-btn-abrir-chat");
     const btnCriarContato = modal.querySelector("#cpj-btn-criar-contato");
 
-    modal.querySelector("#cpj-btn-abrir-config").onclick = () => renderizarConfiguracaoToken(modal, contato);
     modal.querySelector("#cpj-btn-cancelar").onclick = () => modal.remove();
 
     btnEnviarTemplate.onclick = () => {

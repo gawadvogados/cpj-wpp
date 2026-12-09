@@ -9,7 +9,8 @@
   ],
 
   "host_permissions": [
-    "https://api.tallos.com.br/*"
+    "https://api.tallos.com.br/*",
+    "https://raw.githubusercontent.com/*"
   ],
 
   "background": {
@@ -29,6 +30,17 @@
       ],
       "run_at": "document_idle",
       "all_frames": true
+    }
+  ],
+
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/whatsapp.png"
+      ],
+      "matches": [
+        "https://app.leviatan.com.br/*"
+      ]
     }
   ]
 }

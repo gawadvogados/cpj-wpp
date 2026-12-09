@@ -1,11 +1,5 @@
 console.log("[CPJ WhatsApp] Script executando no frame:", window.location.href);
 
-// Templates (pelo título) que não podem ser usados e não são renderizados na lista
-const TEMPLATES_BLOQUEADOS = [
-  "super_contato_cliente_1790961769",
-  "super_contato_advogados_1790963095"
-];
-
 function obterDocumentoIframeMeio() {
   try {
     // 1. Tenta obter o iframe a partir da janela raiz (window.top)
@@ -288,9 +282,15 @@ async function carregarTemplates(lista, status, selecionarTemplate) {
       throw new Error(resposta?.erro || "Falha ao carregar templates");
     }
 
+    const templatesBloqueados = new Set(
+      Array.isArray(resposta.templatesBloqueados)
+        ? resposta.templatesBloqueados.map((nome) => String(nome || "").trim()).filter(Boolean)
+        : []
+    );
+
     const templates = obterListaTemplates(resposta.templates)
       .filter(obterIdTemplate)
-      .filter((template) => !TEMPLATES_BLOQUEADOS.includes(String(obterNomeTemplate(template)).trim()));
+      .filter((template) => !templatesBloqueados.has(String(obterNomeTemplate(template)).trim()));
 
     if (!templates.length) {
       lista.innerHTML = `<div class="cpj-template-empty">Nenhum template disponivel</div>`;
@@ -328,6 +328,22 @@ function atualizarStatusContato(statusEl, texto, tipo = "") {
   statusEl.textContent = texto;
 }
 
+function atualizarNomeRd(contato, nomeRd, visivel = true) {
+  const container = document.getElementById("cpj-rd-name");
+  if (!container) return;
+
+  if (!visivel) {
+    container.hidden = true;
+    container.innerHTML = "";
+    return;
+  }
+
+  const nome = String(nomeRd || "").trim();
+  container.hidden = false;
+  container.classList.toggle("cpj-rd-name-diff", Boolean(nome) && nome.toLowerCase() !== String(contato.nome || "").trim().toLowerCase());
+  container.innerHTML = criarLinhaResumo("Nome no RD", nome || "Nome nao informado pela API");
+}
+
 function atualizarBotaoChat(contato, btnChatContato) {
   const contactId = contato.contactId || "";
   btnChatContato.hidden = !contactId;
@@ -360,13 +376,18 @@ function atualizarBotaoEnviarTemplate(contato, btnEnviarTemplate) {
 function renderizarPainelContato(modal, contato) {
   modal.innerHTML = `
     <div class="cpj-modal-container">
-      <h3>WhatsApp</h3>
+      <div class="cpj-title-row">
+        <h3>WhatsApp</h3>
+        <span class="cpj-name-warning">&#9888; Verificar grafia do nome antes de enviar!</span>
+      </div>
       <div class="cpj-contact-summary">
         ${criarLinhaResumo("Nome", contato.nome)}
         ${criarLinhaResumo("Telefone", contato.telefone)}
       </div>
 
       <div id="cpj-contact-status" class="cpj-contact-status">Verificando cadastro...</div>
+
+      <div id="cpj-rd-name" class="cpj-rd-name" hidden></div>
 
       <div class="cpj-action-grid">
         <button id="cpj-btn-enviar-template" class="cpj-action-card" type="button" disabled>
@@ -375,11 +396,11 @@ function renderizarPainelContato(modal, contato) {
         </button>
         <button id="cpj-btn-abrir-chat" class="cpj-action-card" type="button" hidden>
           <span class="cpj-action-title">Entrar no chat</span>
-          <span class="cpj-action-description">Abrir diretamente a conversa desse contato na Tallos.</span>
+          <span class="cpj-action-description">Abrir diretamente a conversa desse contato na RD Conversas.</span>
         </button>
         <button id="cpj-btn-criar-contato" class="cpj-action-card" type="button" hidden>
           <span class="cpj-action-title">Criar contato</span>
-          <span class="cpj-action-description">Cadastrar nome e telefone no RD Station Conversas.</span>
+          <span class="cpj-action-description">Cadastrar nome e telefone na RD Conversas.</span>
         </button>
       </div>
 
@@ -426,6 +447,7 @@ function renderizarPainelContato(modal, contato) {
       contato.contactId = resposta.contato?.contactId || contato.contactId || "";
       btnCriarContato.hidden = true;
       atualizarStatusContato(statusContato, "Contato cadastrado", "cpj-contact-status-ok");
+      atualizarNomeRd(contato, resposta.contato?.nomeRd);
       atualizarBotaoChat(contato, btnChatContato);
       atualizarBotaoEnviarTemplate(contato, btnEnviarTemplate);
       feedback.textContent = "";
@@ -457,6 +479,7 @@ async function verificarContatoNoPainel(contato, statusContato, btnChatContato, 
       contato.isRegistered = true;
       contato.contactId = resposta.contato?.contactId || contato.contactId || "";
       atualizarStatusContato(statusContato, "Contato cadastrado", "cpj-contact-status-ok");
+      atualizarNomeRd(contato, resposta.contato?.nomeRd);
       atualizarBotaoChat(contato, btnChatContato);
       atualizarBotaoEnviarTemplate(contato, btnEnviarTemplate);
       btnCriarContato.hidden = true;
@@ -465,7 +488,8 @@ async function verificarContatoNoPainel(contato, statusContato, btnChatContato, 
 
     contato.isRegistered = false;
     contato.contactId = "";
-    atualizarStatusContato(statusContato, "Contato nao cadastrado", "cpj-contact-status-warning");
+    atualizarNomeRd(contato, null, false);
+    atualizarStatusContato(statusContato, "Contato não cadastrado", "cpj-contact-status-warning");
     atualizarBotaoChat(contato, btnChatContato);
     atualizarBotaoEnviarTemplate(contato, btnEnviarTemplate);
     btnCriarContato.hidden = false;
@@ -592,20 +616,124 @@ function abrirModalWhatsApp(contato) {
   renderizarPainelContato(modal, contato);
 }
 
+function encontrarBotaoEditar(header) {
+  const seletores = [
+    "[title*='Editar' i]",
+    "[title*='Alterar' i]",
+    "[aria-label*='Editar' i]",
+    "[data-original-title*='Editar' i]",
+    "[onclick*='edit' i]",
+    "[onclick*='alterar' i]",
+    "[href*='edit' i]",
+    "button[class*='edit' i], a[class*='edit' i], span[class*='edit' i], div[class*='edit' i]",
+    "i[class*='edit' i], i[class*='pencil' i], i[class*='pen' i]",
+    "svg[class*='edit' i], svg[class*='pencil' i], svg[class*='pen' i]",
+    "img[src*='edit' i], img[src*='pencil' i], img[src*='alterar' i], img[alt*='editar' i]"
+  ];
+
+  let alvo = null;
+  for (const seletor of seletores) {
+    const encontrado = header.querySelector(seletor);
+    if (encontrado) {
+      alvo = encontrado;
+      break;
+    }
+  }
+
+  if (!alvo) {
+    const clicaveis = Array.from(header.querySelectorAll("button, a, [role='button']"));
+    alvo = clicaveis.find((el) => /\beditar\b/i.test(el.textContent || "")) || null;
+  }
+
+  // Fallback: se o header tem exatamente os ícones de ação (ex.: editar e excluir), pega o primeiro elemento
+  if (!alvo && header.children.length >= 2) {
+    const primeiroFilho = header.children[0];
+    if (primeiroFilho && (primeiroFilho.matches("a, button, span, i, svg, img") || primeiroFilho.querySelector("i, svg, img"))) {
+      alvo = primeiroFilho;
+    }
+  }
+
+  if (!alvo) return null;
+
+  // Sobe até o elemento irmão direto dentro do container de ícones do header
+  // (ex.: se o ícone <i>/<svg>/<img> estiver dentro de um <a>, <button>, <span> ou <div> item)
+  let item = alvo;
+  while (
+    item.parentElement &&
+    item.parentElement !== header &&
+    header.contains(item.parentElement)
+  ) {
+    // Se o pai contém mais de um botão/ação distinto (ex.: editar + lixeira),
+    // então `item` já é o elemento irmão individual dentro desse grupo
+    const filhosVisiveis = Array.from(item.parentElement.children);
+    if (filhosVisiveis.length > 1) {
+      break;
+    }
+    item = item.parentElement;
+  }
+
+  return item;
+}
+
+function adequarTamanhoIcone(container, botao, iconeImg, referenciaPreferencial = null) {
+  const candidatos = [];
+  if (referenciaPreferencial) {
+    const iconeInterno = referenciaPreferencial.matches("img, svg, i")
+      ? referenciaPreferencial
+      : referenciaPreferencial.querySelector("img, svg, i");
+    if (iconeInterno) candidatos.push(iconeInterno);
+    candidatos.push(referenciaPreferencial);
+  }
+
+  const outrosIcones = Array.from(container.querySelectorAll("img, svg, i, [class*='icon'], [class*='fa-']"))
+    .filter((el) => !botao.contains(el) && !candidatos.includes(el));
+
+  candidatos.push(...outrosIcones);
+
+  for (const el of candidatos) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width >= 10 && rect.height >= 10 && rect.width <= 32 && rect.height <= 32) {
+      const tamanho = Math.round(Math.min(rect.width, rect.height));
+      iconeImg.style.width = `${tamanho}px`;
+      iconeImg.style.height = `${tamanho}px`;
+      return;
+    }
+
+    const estilo = window.getComputedStyle(el);
+    const fontSize = parseFloat(estilo.fontSize);
+    const classStr = typeof el.className === "string" ? el.className : (el.getAttribute("class") || "");
+    if (fontSize >= 10 && fontSize <= 32 && (el.tagName === "I" || classStr.includes("fa") || classStr.includes("icon"))) {
+      const tamanho = Math.round(fontSize);
+      iconeImg.style.width = `${tamanho}px`;
+      iconeImg.style.height = `${tamanho}px`;
+      return;
+    }
+  }
+}
+
 function criarBotao(card) {
   // Se já tiver criado os botões neste card, ignora
   if (card.querySelector(".btn-cpj-whatsapp")) return;
 
-  const titulo = card.querySelector(".item-titulo");
-  if (!titulo) return;
+  const header = card.querySelector(".item-header, #item-header");
+  if (!header) return;
 
-  // Botão WhatsApp
-  const botao = document.createElement("button");
-  botao.type = "button";
+  // Usa <span> em vez de <button> para não herdar estilos globais de `button { width: 100%; display: block; ... }` do CPJ
+  const botao = document.createElement("span");
+  botao.setAttribute("role", "button");
+  botao.tabIndex = 0;
   botao.className = "btn-cpj-whatsapp";
-  botao.textContent = "WhatsApp";
+  botao.title = "WhatsApp";
+  botao.setAttribute("aria-label", "WhatsApp");
 
-  botao.onclick = (e) => {
+  const icone = document.createElement("img");
+  icone.src = chrome.runtime.getURL("icons/whatsapp.png");
+  icone.alt = "WhatsApp";
+  icone.className = "cpj-whatsapp-icon";
+  botao.appendChild(icone);
+
+  const acionarModal = (e) => {
+    e.preventDefault();
     e.stopPropagation();
     const telefone = extrairTelefone(card);
     if (!telefone) {
@@ -622,13 +750,189 @@ function criarBotao(card) {
     abrirModalWhatsApp({ telefone, nome });
   };
 
-  titulo.appendChild(botao);
+  botao.onclick = acionarModal;
+  botao.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      acionarModal(e);
+    }
+  };
+
+  const botaoEditar = encontrarBotaoEditar(header);
+  if (botaoEditar) {
+    const estiloEditar = window.getComputedStyle(botaoEditar);
+    if (estiloEditar.float && estiloEditar.float !== "none") {
+      botao.style.cssFloat = estiloEditar.float;
+    }
+    botaoEditar.insertAdjacentElement("afterend", botao);
+  } else {
+    header.appendChild(botao);
+  }
+
+  const containerIcones = botao.parentElement || header;
+  const estiloContainer = window.getComputedStyle(containerIcones);
+  if (estiloContainer.whiteSpace === "normal") {
+    containerIcones.style.whiteSpace = "nowrap";
+  }
+
+  adequarTamanhoIcone(containerIcones, botao, icone, botaoEditar);
+}
+
+function obterTextareaObservacao(doc = document) {
+  return doc.querySelector('textarea[name="h[obs]"], textarea[id="h[obs]"], textarea#h\\[obs\\]');
+}
+
+const PESQUISA_ACORDO_FORMALIZADO_VALUE = "590";
+const PESQUISA_ACORDO_FORMALIZADO_TEXTO = "ACORDO FORMALIZADO";
+const OCORRENCIAS_ACORDO_VALUES = new Set(["69", "25", "24"]);
+const OCORRENCIAS_ACORDO_TEXTOS = new Set([
+  "ACORDO ALVARA FORMALIZADO",
+  "ACORDO PARCELADO FORMALIZADO",
+  "ACORDO QUITACAO FORMALIZADO"
+]);
+
+const TEMPLATE_OBSERVACAO_ACORDO = `Nome:
+CPF:
+Endereço completo com CEP:
+Valor (À vista ou Parcelado):`;
+
+function normalizarTextoOpcao(texto) {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase();
+}
+
+function opcaoCorrespondePesquisaAcordo(option) {
+  if (!option) return false;
+  return (
+    String(option.value || "").trim() === PESQUISA_ACORDO_FORMALIZADO_VALUE &&
+    normalizarTextoOpcao(option.textContent) === PESQUISA_ACORDO_FORMALIZADO_TEXTO
+  );
+}
+
+function opcaoCorrespondeOcorrenciaAcordo(option) {
+  if (!option) return false;
+  const valor = String(option.value || "").trim();
+  const texto = normalizarTextoOpcao(option.textContent);
+  return OCORRENCIAS_ACORDO_VALUES.has(valor) && OCORRENCIAS_ACORDO_TEXTOS.has(texto);
+}
+
+function obterSelectsPesquisaEOcorrencia(escopo) {
+  const selects = Array.from(escopo.querySelectorAll("select"));
+
+  const selectPesquisa =
+    selects.find((sel) => Array.from(sel.options).some(opcaoCorrespondePesquisaAcordo)) ||
+    escopo.querySelector('select[name*="pesq" i], select[id*="pesq" i]');
+
+  const selectOcorrencia =
+    selects.find(
+      (sel) => sel !== selectPesquisa && Array.from(sel.options).some(opcaoCorrespondeOcorrenciaAcordo)
+    ) ||
+    Array.from(escopo.querySelectorAll('select[name*="ocor" i], select[id*="ocor" i]')).find(
+      (sel) => sel !== selectPesquisa
+    ) ||
+    null;
+
+  return { selectPesquisa, selectOcorrencia };
+}
+
+function definirExpansaoTextareaObservacao(textarea, expandir) {
+  if (!textarea) return;
+
+  if (expandir) {
+    if (textarea.dataset.cpjAlturaAjustada === "true") return;
+    textarea.dataset.cpjRowsOriginal = textarea.getAttribute("rows") || "3";
+    textarea.dataset.cpjAlturaAjustada = "true";
+    textarea.classList.add("cpj-textarea-expandida");
+    textarea.rows = 6;
+    textarea.style.setProperty("min-height", "110px", "important");
+    textarea.style.setProperty("height", "110px");
+    textarea.style.setProperty("resize", "vertical", "important");
+  } else if (textarea.dataset.cpjAlturaAjustada === "true") {
+    const rowsOriginal = Number(textarea.dataset.cpjRowsOriginal) || 3;
+    delete textarea.dataset.cpjAlturaAjustada;
+    textarea.classList.remove("cpj-textarea-expandida");
+    textarea.rows = rowsOriginal;
+    textarea.style.removeProperty("min-height");
+    textarea.style.removeProperty("height");
+    textarea.style.removeProperty("resize");
+  }
+}
+
+function verificarEPreencherTemplateAcordo(doc = document) {
+  const textarea = obterTextareaObservacao(doc);
+  if (!textarea) return;
+
+  const escopo = textarea.form || doc;
+  let { selectPesquisa, selectOcorrencia } = obterSelectsPesquisaEOcorrencia(escopo);
+
+  if ((!selectPesquisa || !selectOcorrencia) && escopo !== doc) {
+    const fallbackDoc = obterSelectsPesquisaEOcorrencia(doc);
+    selectPesquisa = selectPesquisa || fallbackDoc.selectPesquisa;
+    selectOcorrencia = selectOcorrencia || fallbackDoc.selectOcorrencia;
+  }
+
+  if (!selectPesquisa || !selectOcorrencia) return;
+
+  const optPesquisa = selectPesquisa.options[selectPesquisa.selectedIndex];
+  const optOcorrencia = selectOcorrencia.options[selectOcorrencia.selectedIndex];
+
+  const combinacaoAtiva =
+    opcaoCorrespondePesquisaAcordo(optPesquisa) &&
+    opcaoCorrespondeOcorrenciaAcordo(optOcorrencia);
+
+  definirExpansaoTextareaObservacao(textarea, combinacaoAtiva);
+
+  const textoAtual = textarea.value.trim();
+
+  if (combinacaoAtiva) {
+    if (textoAtual === "" || textoAtual === TEMPLATE_OBSERVACAO_ACORDO.trim()) {
+      if (textarea.value !== TEMPLATE_OBSERVACAO_ACORDO) {
+        textarea.value = TEMPLATE_OBSERVACAO_ACORDO;
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+        textarea.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+  } else if (textoAtual === TEMPLATE_OBSERVACAO_ACORDO.trim()) {
+    // Se o usuário trocar para outra pesquisa/ocorrência sem ter editado o template, limpa o campo
+    textarea.value = "";
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    textarea.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+}
+
+function inicializarMonitoramentoTemplateAcordo(doc = document) {
+  if (!doc || doc.__cpjTemplateAcordoMonitorado) return;
+  doc.__cpjTemplateAcordoMonitorado = true;
+
+  doc.addEventListener(
+    "change",
+    (event) => {
+      if (event.target && event.target.matches && event.target.matches("select")) {
+        verificarEPreencherTemplateAcordo(doc);
+      }
+    },
+    true
+  );
+
+  verificarEPreencherTemplateAcordo(doc);
 }
 
 function processarPagina() {
   const telefones = obterTelefones();
   if (telefones.length > 0) {
     telefones.forEach(criarBotao);
+  }
+
+  inicializarMonitoramentoTemplateAcordo(document);
+  verificarEPreencherTemplateAcordo(document);
+
+  const docMeio = obterDocumentoIframeMeio();
+  if (docMeio && docMeio !== document) {
+    inicializarMonitoramentoTemplateAcordo(docMeio);
+    verificarEPreencherTemplateAcordo(docMeio);
   }
 }
 

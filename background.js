@@ -1,8 +1,8 @@
 const RD_STATION_API_BASE_URL = "https://api.tallos.com.br/v2";
 const RD_STATION_TOKEN_FALLBACK = "";
-const CONTACT_EXISTS_CACHE_KEY = "contactsExistsCache";
-const CONTACT_EXISTS_CACHE_TTL_MS = 48 * 60 * 60 * 1000;
-const CONTACT_EXISTS_CACHE_VERSION = 3;
+const LEGACY_CONTACT_CACHE_KEY = "contactsExistsCache";
+const BLOCKED_TEMPLATES_URL = "https://raw.githubusercontent.com/gawadvogados/lista-templates/refs/heads/main/lista.json";
+const BLOCKED_TEMPLATES_CACHE_KEY = "blockedTemplatesCache";
 const DEFAULT_CONTACT_INTEGRATION = "integration-1";
 const DEFAULT_OPERATOR_ID = "6a70fe264d660339c5d1624f";
 
@@ -41,6 +41,12 @@ async function getHeaders() {
   };
 }
 
+// Remove o cache antigo de contatos (descontinuado: sempre consultamos a API)
+chrome.storage.local.remove(LEGACY_CONTACT_CACHE_KEY);
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.local.remove(LEGACY_CONTACT_CACHE_KEY);
+});
+
 async function parseApiError(response, fallbackMessage) {
   try {
     const errorData = await response.json();
@@ -62,6 +68,53 @@ async function listarTemplates() {
   }
 
   return response.json();
+}
+
+function normalizarListaTemplatesBloqueados(payload) {
+  const listaBruta = Array.isArray(payload?.bloquear)
+    ? payload.bloquear
+    : Array.isArray(payload)
+      ? payload
+      : null;
+
+  if (!listaBruta) {
+    throw new Error("Formato invalido para lista de templates bloqueados");
+  }
+
+  return [...new Set(listaBruta.map((nome) => String(nome || "").trim()).filter(Boolean))];
+}
+
+async function obterTemplatesBloqueadosCache() {
+  try {
+    const storageData = await chrome.storage.local.get(BLOCKED_TEMPLATES_CACHE_KEY);
+    const cached = storageData[BLOCKED_TEMPLATES_CACHE_KEY];
+    return Array.isArray(cached) ? cached : [];
+  } catch (error) {
+    console.warn("[CPJ WhatsApp] Erro ao ler cache de templates bloqueados:", error);
+    return [];
+  }
+}
+
+async function obterTemplatesBloqueados() {
+  try {
+    const response = await fetch(BLOCKED_TEMPLATES_URL, {
+      method: "GET",
+      cache: "no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const payload = await response.json();
+    const lista = normalizarListaTemplatesBloqueados(payload);
+
+    await chrome.storage.local.set({ [BLOCKED_TEMPLATES_CACHE_KEY]: lista });
+    return lista;
+  } catch (error) {
+    console.warn("[CPJ WhatsApp] Falha ao buscar templates bloqueados no GitHub, usando cache:", error);
+    return obterTemplatesBloqueadosCache();
+  }
 }
 
 function interpretarContatoExiste(payload) {
@@ -115,39 +168,11 @@ function gerarVariacoesTelefoneBrasil(celPhone) {
   return [...new Set(variacoes)];
 }
 
-async function obterCacheContatos() {
-  const storageData = await chrome.storage.local.get(CONTACT_EXISTS_CACHE_KEY);
-  return storageData[CONTACT_EXISTS_CACHE_KEY] || {};
-}
-
-function cacheValido(cacheItem) {
-  return Boolean(
-    cacheItem?.version === CONTACT_EXISTS_CACHE_VERSION &&
-    cacheItem?.checkedAt &&
-    Date.now() - cacheItem.checkedAt < CONTACT_EXISTS_CACHE_TTL_MS
-  );
-}
-
 function obterContatoDaResposta(payload) {
   if (payload?.data && typeof payload.data === "object") return payload.data;
   if (payload?.contact && typeof payload.contact === "object") return payload.contact;
   if (payload && typeof payload === "object") return payload;
   return null;
-}
-
-async function salvarContatoNoCache(celPhone, exists, fullName, apiContact = null) {
-  const cache = await obterCacheContatos();
-
-  cache[celPhone] = {
-    version: CONTACT_EXISTS_CACHE_VERSION,
-    exists,
-    fullName: apiContact?.full_name || fullName,
-    contactId: apiContact?._id || apiContact?.id || null,
-    checkedAt: Date.now()
-  };
-
-  await chrome.storage.local.set({ [CONTACT_EXISTS_CACHE_KEY]: cache });
-  return cache[celPhone];
 }
 
 async function consultarContatoExiste(celPhone) {
@@ -177,19 +202,6 @@ async function consultarContatoExiste(celPhone) {
 }
 
 async function verificarContatoExiste(celPhone, fullName) {
-  const cache = await obterCacheContatos();
-  const cacheItem = cache[celPhone];
-
-  if (cacheValido(cacheItem)) {
-    return {
-      exists: cacheItem.exists,
-      fullName: cacheItem.fullName,
-      contactId: cacheItem.contactId || null,
-      checkedAt: cacheItem.checkedAt,
-      fromCache: true
-    };
-  }
-
   const telefonesParaConsultar = gerarVariacoesTelefoneBrasil(celPhone);
   let ultimaConsulta = null;
 
@@ -205,12 +217,13 @@ async function verificarContatoExiste(celPhone, fullName) {
 
   const exists = Boolean(ultimaConsulta?.exists);
   const contatoApi = exists ? obterContatoDaResposta(ultimaConsulta.payload) : null;
-  const contatoCache = await salvarContatoNoCache(celPhone, exists, fullName, contatoApi);
 
   return {
-    ...contatoCache,
-    matchedPhone: exists ? ultimaConsulta.telefoneConsulta : null,
-    fromCache: false
+    exists,
+    fullName: contatoApi?.full_name || fullName,
+    nomeRd: contatoApi?.full_name || contatoApi?.name || contatoApi?.nome || null,
+    contactId: contatoApi?._id || contatoApi?.id || null,
+    matchedPhone: exists ? ultimaConsulta.telefoneConsulta : null
   };
 }
 
@@ -232,10 +245,12 @@ async function criarContatoWhatsappBusiness(celPhone, fullName) {
 
   const payload = await response.json().catch(() => null);
   const contatoApi = obterContatoDaResposta(payload);
-  const contatoCache = await salvarContatoNoCache(celPhone, true, fullName, contatoApi);
 
   return {
-    ...contatoCache,
+    exists: true,
+    fullName: contatoApi?.full_name || fullName,
+    nomeRd: contatoApi?.full_name || fullName,
+    contactId: contatoApi?._id || contatoApi?.id || null,
     response: payload
   };
 }
@@ -272,9 +287,9 @@ async function enviarMensagemTemplate(telefone, templateId, variables = []) {
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "LISTAR_TEMPLATES_API") {
-    listarTemplates()
-      .then((templates) => {
-        sendResponse({ sucesso: true, templates });
+    Promise.all([listarTemplates(), obterTemplatesBloqueados()])
+      .then(([templates, templatesBloqueados]) => {
+        sendResponse({ sucesso: true, templates, templatesBloqueados });
       })
       .catch((err) => {
         sendResponse({ sucesso: false, erro: err.message });
@@ -315,6 +330,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     const { telefone, templateId, variables } = request.payload;
 
     verificarContatoExiste(telefone)
+      .catch((err) => {
+        throw new Error(`Nao foi possivel confirmar o cadastro do contato: ${err.message}`);
+      })
       .then((resultado) => {
         if (!resultado?.exists) {
           throw new Error("Envio bloqueado: contato nao cadastrado no sistema.");

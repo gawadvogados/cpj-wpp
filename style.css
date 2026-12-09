@@ -1,17 +1,37 @@
 .btn-cpj-whatsapp {
-    margin-left: 8px;
-    padding: 3px 8px;
-    border: none;
-    border-radius: 4px;
-    background: #25D366;
-    color: white;
-    cursor: pointer;
-    font-size: 12px;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 3px !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  line-height: 1 !important;
+  vertical-align: middle !important;
+  flex: 0 0 auto !important;
+  transition: transform 0.15s ease, opacity 0.15s ease;
 }
 
 .btn-cpj-whatsapp:hover {
-    background: #1EBE5A;
+  opacity: 0.85;
+  transform: scale(1.08);
+}
 
+.cpj-whatsapp-icon {
+  width: 15px;
+  height: 15px;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  object-fit: contain !important;
+  border-radius: 3px;
+  display: block !important;
 }
 
 .cpj-modal-overlay {
@@ -44,6 +64,28 @@
 .cpj-modal-container h3 {
   margin-top: 0;
   color: #075e54;
+}
+
+.cpj-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.cpj-title-row h3 {
+  margin: 0;
+}
+
+.cpj-name-warning {
+  padding: 4px 10px;
+  border: 1px solid #d32f2f;
+  border-radius: 6px;
+  background: #ffeb3b;
+  color: #c62828;
+  font-size: 12px;
+  font-weight: bold;
 }
 
 .cpj-input {
@@ -117,6 +159,23 @@
   border-color: #f0b7c0;
   background: #fff4f6;
   color: #b00020;
+}
+
+.cpj-rd-name {
+  margin: 0 0 14px 0;
+  padding: 10px 12px;
+  border: 1px solid #d7dee2;
+  border-radius: 8px;
+  background: #f8fafb;
+}
+
+.cpj-rd-name[hidden] {
+  display: none;
+}
+
+.cpj-rd-name-diff {
+  border-color: #f2d48d;
+  background: #fff8e7;
 }
 
 .cpj-action-grid {
@@ -297,4 +356,10 @@
 .cpj-btn-secondary {
   background-color: #e0e0e0;
   color: #333333;
+}
+
+textarea[name="h[obs]"].cpj-textarea-expandida,
+textarea[id="h[obs]"].cpj-textarea-expandida {
+  min-height: 110px !important;
+  resize: vertical !important;
 }

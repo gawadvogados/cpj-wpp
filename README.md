@@ -22,12 +22,13 @@ Abra o link abaixo no navegador com o Tampermonkey ativo; ele abrirá automatica
 
 👉 **[https://raw.githubusercontent.com/gawadvogados/cpj-wpp/main/cpj-wpp.user.js](https://raw.githubusercontent.com/gawadvogados/cpj-wpp/main/cpj-wpp.user.js)**
 
-### Passo 4: Configurar o Token JWT (1 única vez por navegador)
+### Passo 4: Configurar o Token JWT e o ID do Operador (1 única vez por navegador — pelo Administrador)
 1. Abra o CPJ (`https://app.leviatan.com.br/`).
-2. Ao clicar no ícone do **WhatsApp** pela primeira vez (ou clicando no ícone do **Tampermonkey** na barra do navegador → **Configurar Token RD Station / Tallos**), será exibida a janela de configuração.
-3. Cole o **Token JWT** do RD Station Conversas / Tallos e clique em **Salvar Token**.
-   - O token fica salvo localmente apenas naquele navegador (`GM_setValue`), sem ficar exposto no GitHub.
-   - Se precisar trocar o token no futuro, clique no botão **⚙ Token** no topo do modal do WhatsApp ou pelo menu do Tampermonkey.
+2. Clique no ícone da extensão **Tampermonkey** na barra do navegador → **Configurar Token e ID do Operador (RD / Tallos)**.
+3. Preencha os dois campos obrigatórios e clique em **Salvar Configurações**:
+   - **Token JWT (RD Station Conversas)**
+   - **ID do Operador (`operator_id`)** — o ID individual daquele operador na plataforma Tallos/RD.
+   - Os dados ficam salvos localmente apenas naquele navegador (`GM_setValue`), sem ficarem expostos no GitHub e sem exibir botão de configuração no modal do usuário final.
 
 ---
 
